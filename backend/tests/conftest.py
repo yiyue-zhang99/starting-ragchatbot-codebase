@@ -57,3 +57,121 @@ def tool_use_response(name, tool_input, tool_id="toolu_123"):
             SimpleNamespace(type="tool_use", name=name, input=tool_input, id=tool_id)
         ],
     )
+
+
+# --- API test infrastructure -------------------------------------------------
+#
+# app.py can't be imported in tests: at import time it builds a real RAGSystem
+# (ChromaDB + embedding model) and mounts StaticFiles on ../frontend. Instead we
+# build a test app with the same routes, request/response models and error
+# mapping as app.py, backed by a mocked RAGSystem. Keep it in sync with app.py.
+
+SESSION_ID = "session_1"
+ANSWER = "MCP is the Model Context Protocol."
+SOURCES = [
+    {"text": f"{COURSE} - Lesson 1", "url": LESSON_LINKS[1]},
+    {"text": f"{COURSE} - Lesson 2", "url": LESSON_LINKS[2]},
+]
+COURSE_TITLES = [COURSE, "Building Towards Computer Use with Anthropic"]
+INDEX_HTML = "<!DOCTYPE html><html><body><h1>Course Materials Assistant</h1></body></html>"
+
+
+@pytest.fixture
+def mock_rag():
+    """A RAGSystem stand-in with canned answers for every endpoint."""
+    from rag_system import RAGSystem
+
+    rag = MagicMock(spec=RAGSystem)
+    rag.session_manager = MagicMock()
+    rag.session_manager.create_session.return_value = SESSION_ID
+    rag.session_manager.delete_session.return_value = True
+    rag.query.return_value = (ANSWER, SOURCES)
+    rag.get_course_analytics.return_value = {
+        "total_courses": len(COURSE_TITLES),
+        "course_titles": COURSE_TITLES,
+    }
+    return rag
+
+
+@pytest.fixture
+def frontend_dir(tmp_path):
+    """A throwaway frontend directory so the static mount has something to serve."""
+    (tmp_path / "index.html").write_text(INDEX_HTML)
+    return tmp_path
+
+
+def create_test_app(rag_system, static_dir=None):
+    """Mirror of the routes in app.py, wired to the given rag_system."""
+    from typing import List, Optional
+
+    import anthropic
+    from fastapi import FastAPI, HTTPException
+    from fastapi.staticfiles import StaticFiles
+    from pydantic import BaseModel
+
+    class QueryRequest(BaseModel):
+        query: str
+        session_id: Optional[str] = None
+
+    class Source(BaseModel):
+        text: str
+        url: Optional[str] = None
+
+    class QueryResponse(BaseModel):
+        answer: str
+        sources: List[Source]
+        session_id: str
+
+    class CourseStats(BaseModel):
+        total_courses: int
+        course_titles: List[str]
+
+    app = FastAPI(title="Course Materials RAG System (test)")
+
+    @app.post("/api/query", response_model=QueryResponse)
+    async def query_documents(request: QueryRequest):
+        try:
+            session_id = request.session_id
+            if not session_id:
+                session_id = rag_system.session_manager.create_session()
+            answer, sources = rag_system.query(request.query, session_id)
+            return QueryResponse(answer=answer, sources=sources, session_id=session_id)
+        except anthropic.AuthenticationError:
+            raise HTTPException(
+                status_code=502,
+                detail="AI service authentication failed. Check ANTHROPIC_API_KEY.",
+            )
+        except anthropic.APIError as e:
+            raise HTTPException(status_code=502, detail=f"AI service error: {e}")
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=str(e))
+
+    @app.get("/api/courses", response_model=CourseStats)
+    async def get_course_stats():
+        try:
+            analytics = rag_system.get_course_analytics()
+            return CourseStats(
+                total_courses=analytics["total_courses"],
+                course_titles=analytics["course_titles"],
+            )
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=str(e))
+
+    @app.delete("/api/session/{session_id}")
+    async def delete_session(session_id: str):
+        deleted = rag_system.session_manager.delete_session(session_id)
+        return {"session_id": session_id, "deleted": deleted}
+
+    if static_dir is not None:
+        app.mount("/", StaticFiles(directory=str(static_dir), html=True), name="static")
+
+    return app
+
+
+@pytest.fixture
+def client(mock_rag, frontend_dir):
+    """TestClient for the test app; mock_rag is the RAGSystem behind it."""
+    from fastapi.testclient import TestClient
+
+    with TestClient(create_test_app(mock_rag, static_dir=frontend_dir)) as c:
+        yield c
