@@ -54,6 +54,8 @@ The application will be available at:
 - Web Interface: `http://localhost:8000`
 - API Documentation: `http://localhost:8000/docs`
 
+test claude review
+
 
 ## Development
 
@@ -64,3 +66,18 @@ Code quality tools (black, isort, flake8) are installed with the dev dependencie
 ./scripts/lint.sh      # check formatting and lint without changing files
 ./scripts/quality.sh   # all checks plus the test suite
 ```
+
+## Running Tests
+
+Tests use pytest (installed with the dev dependencies via `uv sync`). They must be run from the `backend/` directory, because the test modules import project modules as top-level imports.
+
+```bash
+cd backend
+
+uv run pytest -q                                          # run all tests
+uv run pytest tests/test_search_tools.py -q               # run a single test file
+uv run pytest tests/test_search_tools.py::test_name -q    # run a single test
+RUN_LIVE=1 uv run pytest -q                               # also run @live tests
+```
+
+Tests marked `@live` use the real ChromaDB / Anthropic API and are skipped unless `RUN_LIVE=1` is set (the API tests require `ANTHROPIC_API_KEY` in `.env`).
