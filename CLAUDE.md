@@ -11,15 +11,21 @@ A RAG chatbot that answers questions about course materials. FastAPI backend + v
 Always use `uv` (Python 3.13+); do not use pip directly.
 
 ```bash
-uv sync                          # install deps (incl. dev group: pytest)
+uv sync                          # install deps (incl. dev group: pytest, black, isort, flake8)
 ./run.sh                         # start server on :8000 (cd backend && uvicorn --reload)
 
 # Tests — must run from backend/ (tests import modules as top-level, e.g. `from tests.conftest import ...`)
 cd backend && uv run pytest -q
 cd backend && uv run pytest tests/test_search_tools.py::test_name -q   # single test
 cd backend && RUN_LIVE=1 uv run pytest -q    # also run @live tests (real ChromaDB / real API)
+
+# Code quality — scripts run from anywhere (they cd to the repo root)
+./scripts/format.sh              # auto-fix: isort + black
+./scripts/lint.sh                # check only: isort --check, black --check, flake8
+./scripts/quality.sh             # lint.sh + pytest; run before committing
 ```
 
+- Formatting: black (line length 88) + isort (`profile = "black"`), configured in `pyproject.toml`; flake8 in `.flake8`. Run `./scripts/format.sh` after editing Python files.
 - Web UI: http://localhost:8000, API docs: http://localhost:8000/docs
 - The server must be started from `backend/`: paths like `../docs`, `../frontend` and `./chroma_db` are relative to it.
 

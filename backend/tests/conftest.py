@@ -9,7 +9,7 @@ BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BACKEND_DIR not in sys.path:
     sys.path.insert(0, BACKEND_DIR)
 
-from vector_store import VectorStore, SearchResults  # noqa: E402
+from vector_store import SearchResults, VectorStore  # noqa: E402
 
 LIVE = os.getenv("RUN_LIVE") == "1"
 live = pytest.mark.skipif(not LIVE, reason="set RUN_LIVE=1 to run live tests")
@@ -54,8 +54,6 @@ def tool_use_response(name, tool_input, tool_id="toolu_123"):
     return SimpleNamespace(
         stop_reason="tool_use",
         content=[
-            SimpleNamespace(
-                type="tool_use", name=name, input=tool_input, id=tool_id
-            )
+            SimpleNamespace(type="tool_use", name=name, input=tool_input, id=tool_id)
         ],
     )

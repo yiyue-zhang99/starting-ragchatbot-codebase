@@ -16,5 +16,24 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "black>=26.10.1",
+    "flake8>=7.5.0",
+    "isort>=9.0.2",
     "pytest>=9.2.0",
 ]
+
+[tool.black]
+line-length = 88
+target-version = ["py313"]
+extend-exclude = '''
+/(
+    chroma_db
+  | \.trees
+)/
+'''
+
+[tool.isort]
+profile = "black"
+line_length = 88
+src_paths = ["backend"]
+skip_glob = ["**/chroma_db/**", ".trees/**"]

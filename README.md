@@ -54,3 +54,13 @@ The application will be available at:
 - Web Interface: `http://localhost:8000`
 - API Documentation: `http://localhost:8000/docs`
 
+
+## Development
+
+Code quality tools (black, isort, flake8) are installed with the dev dependencies via `uv sync`.
+
+```bash
+./scripts/format.sh    # auto-format code (isort + black)
+./scripts/lint.sh      # check formatting and lint without changing files
+./scripts/quality.sh   # all checks plus the test suite
+```

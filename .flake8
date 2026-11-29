@@ -1,0 +1,8 @@
+[flake8]
+max-line-length = 88
+# E203/E701/E704: conflict with black's formatting. E501: line length is black's job.
+extend-ignore = E203, E701, E704, E501, W503
+exclude = .git, .venv, __pycache__, backend/chroma_db, .trees
+# app.py installs a warnings filter before importing third-party modules.
+per-file-ignores =
+    backend/app.py: E402

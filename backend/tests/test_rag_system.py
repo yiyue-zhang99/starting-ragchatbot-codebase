@@ -10,9 +10,12 @@ from tests.conftest import COURSE, LESSON_LINKS, live, text_response, tool_use_r
 
 @pytest.fixture
 def rag(mock_store):
-    with patch("rag_system.VectorStore", return_value=mock_store), \
-         patch("ai_generator.anthropic.Anthropic") as Client:
+    with (
+        patch("rag_system.VectorStore", return_value=mock_store),
+        patch("ai_generator.anthropic.Anthropic") as Client,
+    ):
         from rag_system import RAGSystem
+
         system = RAGSystem(Config(ANTHROPIC_API_KEY="test"))
         system.ai_generator.client = Client.return_value
         yield system
@@ -30,7 +33,9 @@ def test_content_query_runs_search_and_returns_sources(rag, mock_store):
     answer, sources = rag.query("What is MCP?")
 
     assert answer == "MCP is the Model Context Protocol."
-    mock_store.search.assert_called_once_with(query="what is MCP", course_name=None, lesson_number=None)
+    mock_store.search.assert_called_once_with(
+        query="what is MCP", course_name=None, lesson_number=None
+    )
     assert sources == [
         {"text": f"{COURSE} - Lesson 1", "url": LESSON_LINKS[1]},
         {"text": f"{COURSE} - Lesson 2", "url": LESSON_LINKS[2]},
@@ -82,11 +87,17 @@ def test_auth_error_propagates(rag):
 @live
 def test_live_content_query():
     import os
+
     from config import config
     from rag_system import RAGSystem
 
     backend = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    cfg = Config(ANTHROPIC_API_KEY=config.ANTHROPIC_API_KEY, CHROMA_PATH=os.path.join(backend, "chroma_db"))
-    answer, sources = RAGSystem(cfg).query("What is covered in lesson 1 of the MCP course?")
+    cfg = Config(
+        ANTHROPIC_API_KEY=config.ANTHROPIC_API_KEY,
+        CHROMA_PATH=os.path.join(backend, "chroma_db"),
+    )
+    answer, sources = RAGSystem(cfg).query(
+        "What is covered in lesson 1 of the MCP course?"
+    )
     assert answer.strip()
     assert sources

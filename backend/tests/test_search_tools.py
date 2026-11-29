@@ -65,13 +65,17 @@ def test_error_is_returned_verbatim(mock_store):
         [], [], error="No course found matching 'Nope'"
     )
     tool = CourseSearchTool(mock_store)
-    assert tool.execute(query="x", course_name="Nope") == "No course found matching 'Nope'"
+    assert (
+        tool.execute(query="x", course_name="Nope") == "No course found matching 'Nope'"
+    )
     assert tool.last_sources == []
 
 
 def test_empty_results_message_includes_filters(mock_store):
     mock_store.search.return_value = make_results([], [])
-    out = CourseSearchTool(mock_store).execute(query="x", course_name="MCP", lesson_number=3)
+    out = CourseSearchTool(mock_store).execute(
+        query="x", course_name="MCP", lesson_number=3
+    )
     assert out == "No relevant content found in course 'MCP' in lesson 3."
 
 
@@ -85,7 +89,9 @@ def test_tool_manager_registration_and_execution(mock_store):
 
     out = tm.execute_tool("search_course_content", query="mcp", course_name="MCP")
     assert "MCP stands for Model Context Protocol." in out
-    mock_store.search.assert_called_once_with(query="mcp", course_name="MCP", lesson_number=None)
+    mock_store.search.assert_called_once_with(
+        query="mcp", course_name="MCP", lesson_number=None
+    )
 
     assert len(tm.get_last_sources()) == 2
     tm.reset_sources()
@@ -99,11 +105,14 @@ def test_tool_manager_unknown_tool():
 @live
 def test_live_search_against_real_chroma():
     import os
+
     from config import config
     from vector_store import VectorStore
 
     backend = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    store = VectorStore(os.path.join(backend, "chroma_db"), config.EMBEDDING_MODEL, config.MAX_RESULTS)
+    store = VectorStore(
+        os.path.join(backend, "chroma_db"), config.EMBEDDING_MODEL, config.MAX_RESULTS
+    )
     tool = CourseSearchTool(store)
     out = tool.execute(query="what is MCP")
     assert out.startswith("[") and "No relevant content" not in out

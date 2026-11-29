@@ -26,7 +26,9 @@ def test_direct_answer_no_tool(gen):
 
 def test_first_call_includes_tools_and_history(gen):
     gen.client.messages.create.return_value = text_response("ok")
-    gen.generate_response("q", conversation_history="User: hi", tools=TOOLS, tool_manager=MagicMock())
+    gen.generate_response(
+        "q", conversation_history="User: hi", tools=TOOLS, tool_manager=MagicMock()
+    )
     kwargs = gen.client.messages.create.call_args.kwargs
     assert kwargs["tools"] == TOOLS
     assert kwargs["tool_choice"] == {"type": "auto"}
@@ -37,7 +39,10 @@ def test_first_call_includes_tools_and_history(gen):
 def _run_tool_flow(gen):
     tool_input = {"query": "what is MCP", "course_name": "MCP"}
     first = tool_use_response("search_course_content", tool_input, "toolu_abc")
-    gen.client.messages.create.side_effect = [first, text_response("MCP is a protocol.")]
+    gen.client.messages.create.side_effect = [
+        first,
+        text_response("MCP is a protocol."),
+    ]
     tm = MagicMock()
     tm.execute_tool.return_value = "[MCP - Lesson 1]\ncontent"
     answer = gen.generate_response("what is MCP?", tools=TOOLS, tool_manager=tm)
@@ -60,11 +65,13 @@ def test_followup_messages_contain_tool_result(gen):
     assert msgs[1] == {"role": "assistant", "content": first.content}
     assert msgs[2] == {
         "role": "user",
-        "content": [{
-            "type": "tool_result",
-            "tool_use_id": "toolu_abc",
-            "content": "[MCP - Lesson 1]\ncontent",
-        }],
+        "content": [
+            {
+                "type": "tool_result",
+                "tool_use_id": "toolu_abc",
+                "content": "[MCP - Lesson 1]\ncontent",
+            }
+        ],
     }
 
 
