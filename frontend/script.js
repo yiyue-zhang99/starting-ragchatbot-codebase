@@ -17,10 +17,49 @@ document.addEventListener('DOMContentLoaded', () => {
     totalCourses = document.getElementById('totalCourses');
     courseTitles = document.getElementById('courseTitles');
     
+    setupThemeToggle();
     setupEventListeners();
     createNewSession();
     loadCourseStats();
 });
+
+// Theme
+function getCurrentTheme() {
+    return document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+}
+
+function updateThemeToggleLabel(button, theme) {
+    const label = theme === 'light' ? 'Switch to dark theme' : 'Switch to light theme';
+    button.setAttribute('aria-label', label);
+    button.setAttribute('title', label);
+}
+
+let themeTransitionTimer = null;
+
+function setTheme(theme) {
+    const root = document.documentElement;
+    // Enable colour transitions only for the duration of the switch
+    root.classList.add('theme-transitioning');
+    clearTimeout(themeTransitionTimer);
+    themeTransitionTimer = setTimeout(() => root.classList.remove('theme-transitioning'), 350);
+
+    root.setAttribute('data-theme', theme);
+    try {
+        localStorage.setItem('theme', theme);
+    } catch (_) { /* storage unavailable: theme still applies for this page */ }
+}
+
+function setupThemeToggle() {
+    const button = document.getElementById('themeToggle');
+    if (!button) return;
+    updateThemeToggleLabel(button, getCurrentTheme());
+    // A native <button> already handles Enter/Space and is in the tab order
+    button.addEventListener('click', () => {
+        const next = getCurrentTheme() === 'light' ? 'dark' : 'light';
+        setTheme(next);
+        updateThemeToggleLabel(button, next);
+    });
+}
 
 // Event Listeners
 function setupEventListeners() {
