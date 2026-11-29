@@ -123,12 +123,15 @@ Provide only the direct answer to what was asked.
         if tool_results:
             messages.append({"role": "user", "content": tool_results})
         
-        # Prepare final API call without tools
+        # Prepare final API call. Tools must still be defined because the
+        # messages contain tool_use/tool_result blocks (the API rejects them otherwise).
         final_params = {
             **self.base_params,
             "messages": messages,
             "system": base_params["system"]
         }
+        if "tools" in base_params:
+            final_params["tools"] = base_params["tools"]
         
         # Get final response
         final_response = self.client.messages.create(**final_params)

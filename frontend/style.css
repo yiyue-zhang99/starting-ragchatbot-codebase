@@ -245,6 +245,18 @@ header h1 {
     color: var(--text-secondary);
 }
 
+.source-link {
+    color: inherit;
+    text-decoration: none;
+    border-bottom: 1px dotted currentColor;
+}
+
+.source-link:hover,
+.source-link:focus {
+    color: var(--primary-color);
+    border-bottom-style: solid;
+}
+
 /* Markdown formatting styles */
 .message-content h1,
 .message-content h2,
@@ -446,6 +458,7 @@ header h1 {
 }
 
 /* Sidebar Headers */
+.new-chat-button,
 .stats-header,
 .suggested-header {
     font-size: 0.875rem;
@@ -462,14 +475,43 @@ header h1 {
     letter-spacing: 0.5px;
 }
 
+.new-chat-button {
+    display: block;
+    width: 100%;
+    margin: 0;
+    padding: 0.5rem 0;
+    text-align: left;
+    font: inherit; /* drop the browser's button font/line-height */
+    font-size: 0.875rem;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    -webkit-appearance: none;
+    appearance: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: transparent;
+}
+
+.new-chat-button:focus {
+    outline: none;
+}
+
+.new-chat-button:focus-visible,
 .stats-header:focus,
 .suggested-header:focus {
     color: var(--primary-color);
 }
 
+.new-chat-button:hover,
 .stats-header:hover,
 .suggested-header:hover {
     color: var(--primary-color);
+}
+
+.new-chat-button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
 }
 
 .stats-header::-webkit-details-marker,

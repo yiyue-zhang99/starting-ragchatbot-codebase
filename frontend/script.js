@@ -3,6 +3,7 @@ const API_URL = '/api';
 
 // Global state
 let currentSessionId = null;
+let activeRequest = null; // AbortController for the in-flight query, if any
 
 // DOM elements
 let chatMessages, chatInput, sendButton, totalCourses, courseTitles;
@@ -28,7 +29,10 @@ function setupEventListeners() {
     chatInput.addEventListener('keypress', (e) => {
         if (e.key === 'Enter') sendMessage();
     });
-    
+
+    // New chat
+    document.getElementById('newChatButton').addEventListener('click', startNewChat);
+
     
     // Suggested questions
     document.querySelectorAll('.suggested-item').forEach(button => {
@@ -59,9 +63,14 @@ async function sendMessage() {
     chatMessages.appendChild(loadingMessage);
     chatMessages.scrollTop = chatMessages.scrollHeight;
 
+    // Tag this request so a "New Chat" click can abort it and ignore its result
+    const controller = new AbortController();
+    activeRequest = controller;
+
     try {
         const response = await fetch(`${API_URL}/query`, {
             method: 'POST',
+            signal: controller.signal,
             headers: {
                 'Content-Type': 'application/json',
             },
@@ -71,7 +80,14 @@ async function sendMessage() {
             })
         });
 
-        if (!response.ok) throw new Error('Query failed');
+        if (!response.ok) {
+            let detail = 'Query failed';
+            try {
+                const body = await response.json();
+                if (body && body.detail) detail = body.detail;
+            } catch (_) { /* non-JSON error body */ }
+            throw new Error(detail);
+        }
 
         const data = await response.json();
         
@@ -85,13 +101,44 @@ async function sendMessage() {
         addMessage(data.answer, 'assistant', data.sources);
 
     } catch (error) {
+        // Aborted by "New Chat": the chat was already reset, nothing to show
+        if (error.name === 'AbortError') return;
         // Replace loading message with error
         loadingMessage.remove();
         addMessage(`Error: ${error.message}`, 'assistant');
     } finally {
-        chatInput.disabled = false;
-        sendButton.disabled = false;
-        chatInput.focus();
+        if (activeRequest === controller) {
+            activeRequest = null;
+            chatInput.disabled = false;
+            sendButton.disabled = false;
+            chatInput.focus();
+        }
+    }
+}
+
+// Start a fresh conversation without reloading the page
+async function startNewChat() {
+    // Cancel any in-flight query so its answer doesn't land in the new chat
+    if (activeRequest) {
+        activeRequest.abort();
+        activeRequest = null;
+    }
+
+    const oldSessionId = currentSessionId;
+    createNewSession();
+
+    chatInput.value = '';
+    chatInput.disabled = false;
+    sendButton.disabled = false;
+    chatInput.focus();
+
+    // Free the old session's history on the server (best effort)
+    if (oldSessionId) {
+        try {
+            await fetch(`${API_URL}/session/${encodeURIComponent(oldSessionId)}`, { method: 'DELETE' });
+        } catch (error) {
+            console.warn('Failed to delete old session:', error);
+        }
     }
 }
 
@@ -122,10 +169,16 @@ function addMessage(content, type, sources = null, isWelcome = false) {
     let html = `<div class="message-content">${displayContent}</div>`;
     
     if (sources && sources.length > 0) {
+        const sourcesHtml = sources.map(source => {
+            if (typeof source === 'string') return escapeHtml(source);
+            const text = escapeHtml(source.text || '');
+            if (!source.url) return text;
+            return `<a href="${escapeHtml(source.url)}" target="_blank" rel="noopener noreferrer" class="source-link">${text}</a>`;
+        }).join(', ');
         html += `
             <details class="sources-collapsible">
                 <summary class="sources-header">Sources</summary>
-                <div class="sources-content">${sources.join(', ')}</div>
+                <div class="sources-content">${sourcesHtml}</div>
             </details>
         `;
     }
