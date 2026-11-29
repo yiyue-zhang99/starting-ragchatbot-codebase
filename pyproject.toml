@@ -18,3 +18,15 @@ dependencies = [
 dev = [
     "pytest>=9.2.0",
 ]
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = ["backend/tests"]
+pythonpath = ["backend"]
+addopts = ["-ra", "--strict-markers", "--strict-config"]
+markers = [
+    "api: FastAPI endpoint tests (run against a test app with a mocked RAGSystem)",
+]
+filterwarnings = [
+    "ignore:resource_tracker:UserWarning",
+]
